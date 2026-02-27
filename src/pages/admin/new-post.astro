@@ -1,0 +1,149 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { getPost } from '../../lib/github';
+
+const editSlug = Astro.url.searchParams.get('edit');
+const existing = editSlug ? await getPost(editSlug).catch(() => null) : null;
+const isEditing = !!existing;
+---
+
+<AdminLayout title={isEditing ? 'Edit Post' : 'New Post'}>
+  <h1>{isEditing ? `Edit: ${existing!.title}` : 'New Post'}</h1>
+
+  <form id="post-form" style="margin-top: 1.5rem; display: flex; flex-direction: column; gap: 1.25rem;">
+    <div>
+      <label for="title" style="display: block; font-weight: 500; margin-bottom: 0.4rem;">Title</label>
+      <input
+        id="title"
+        name="title"
+        type="text"
+        required
+        value={existing?.title ?? ''}
+        style="width: 100%; padding: 0.5rem 0.75rem; border: 1px solid #d1d5db; border-radius: 6px; font-size: 1rem;"
+      />
+    </div>
+
+    <div>
+      <label for="slug" style="display: block; font-weight: 500; margin-bottom: 0.4rem;">
+        Slug {isEditing && <span style="font-size: 0.8rem; color: #94a3b8;">(cannot change when editing)</span>}
+      </label>
+      <input
+        id="slug"
+        name="slug"
+        type="text"
+        required
+        value={existing?.slug ?? ''}
+        readonly={isEditing}
+        style={`width: 100%; padding: 0.5rem 0.75rem; border: 1px solid #d1d5db; border-radius: 6px; font-size: 1rem;${isEditing ? ' background: #f1f5f9; color: #64748b;' : ''}`}
+      />
+    </div>
+
+    <div>
+      <label for="heroImage" style="display: block; font-weight: 500; margin-bottom: 0.4rem;">Hero Image</label>
+      <input id="heroImage" name="heroImage" type="file" accept="image/*"
+        style="font-size: 0.9rem;" />
+      {existing?.heroImage && (
+        <p style="font-size: 0.8rem; color: #64748b; margin-top: 0.3rem;">Current: {existing.heroImage}</p>
+      )}
+      <div id="image-preview" style="margin-top: 0.5rem;"></div>
+    </div>
+
+    <div>
+      <label for="body" style="display: block; font-weight: 500; margin-bottom: 0.4rem;">Body (Markdown)</label>
+      <textarea
+        id="body"
+        name="body"
+        rows="14"
+        required
+        style="width: 100%; padding: 0.5rem 0.75rem; border: 1px solid #d1d5db; border-radius: 6px; font-size: 0.9rem; font-family: monospace; resize: vertical;"
+      >{existing?.body ?? ''}</textarea>
+    </div>
+
+    <div style="display: flex; gap: 1rem; align-items: center;">
+      <button type="submit" id="submit-btn"
+        style="background: #2563eb; color: white; padding: 0.6rem 1.5rem; border: none; border-radius: 6px; font-size: 1rem; font-weight: 500; cursor: pointer;">
+        {isEditing ? 'Save Changes' : 'Publish Post'}
+      </button>
+      <a href="/admin" style="color: #64748b; text-decoration: none;">Cancel</a>
+      <span id="status-msg" style="font-size: 0.875rem; color: #64748b;"></span>
+    </div>
+  </form>
+</AdminLayout>
+
+<script>
+  const form = document.getElementById('post-form') as HTMLFormElement;
+  const heroInput = document.getElementById('heroImage') as HTMLInputElement;
+  const preview = document.getElementById('image-preview') as HTMLDivElement;
+  const statusMsg = document.getElementById('status-msg') as HTMLSpanElement;
+  const submitBtn = document.getElementById('submit-btn') as HTMLButtonElement;
+
+  heroInput.addEventListener('change', () => {
+    const file = heroInput.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      preview.innerHTML = `<img src="${e.target?.result}" style="max-height: 150px; border-radius: 6px; margin-top: 0.5rem;" />`;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    submitBtn.disabled = true;
+    statusMsg.textContent = 'Saving...';
+    statusMsg.style.color = '#64748b';
+
+    const title = (document.getElementById('title') as HTMLInputElement).value.trim();
+    const slug = (document.getElementById('slug') as HTMLInputElement).value.trim();
+    const body = (document.getElementById('body') as HTMLTextAreaElement).value.trim();
+    const file = heroInput.files?.[0];
+
+    try {
+      let heroImage: string | undefined;
+
+      if (file) {
+        statusMsg.textContent = 'Uploading image...';
+        const dataUrl = await readFileAsDataUrl(file);
+        const res = await fetch('/api/upload-image', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ slug, filename: file.name, dataUrl }),
+        });
+        if (!res.ok) throw new Error(await res.text());
+        const { path } = await res.json();
+        heroImage = path;
+      }
+
+      statusMsg.textContent = 'Saving post...';
+      const postRes = await fetch('/api/save-post', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          slug,
+          title,
+          body,
+          publishedAt: new Date().toISOString(),
+          ...(heroImage ? { heroImage } : {}),
+        }),
+      });
+      if (!postRes.ok) throw new Error(await postRes.text());
+
+      statusMsg.textContent = 'Saved!';
+      statusMsg.style.color = '#16a34a';
+      setTimeout(() => { window.location.href = '/admin'; }, 800);
+    } catch (err) {
+      statusMsg.textContent = `Error: ${err instanceof Error ? err.message : String(err)}`;
+      statusMsg.style.color = '#dc2626';
+      submitBtn.disabled = false;
+    }
+  });
+
+  function readFileAsDataUrl(file: File): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = (e) => resolve(e.target?.result as string);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+</script>

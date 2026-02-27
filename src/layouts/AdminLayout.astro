@@ -1,0 +1,41 @@
+---
+interface Props {
+  title?: string;
+}
+const { title = 'Admin' } = Astro.props;
+const user = await Astro.session?.get('user');
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width" />
+    <title>{title} — Admin</title>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body { font-family: system-ui, sans-serif; color: #1a1a1a; background: #f8fafc; }
+      nav { padding: 1rem 2rem; background: #1e293b; color: #f1f5f9; display: flex; gap: 1.5rem; align-items: center; }
+      nav a { color: #93c5fd; text-decoration: none; font-weight: 500; }
+      nav a:hover { text-decoration: underline; }
+      nav .spacer { flex: 1; }
+      nav .user { font-size: 0.875rem; color: #94a3b8; }
+      main { max-width: 900px; margin: 2rem auto; padding: 0 1.5rem; }
+      h1 { font-size: 1.75rem; margin-bottom: 1.25rem; }
+    </style>
+  </head>
+  <body>
+    <nav>
+      <a href="/admin">Dashboard</a>
+      <a href="/admin/new-post">New Post</a>
+      <a href="/posts">View Site</a>
+      <span class="spacer"></span>
+      {user && <span class="user">{user.email}</span>}
+      <a href="/logout">Log out</a>
+    </nav>
+    <main>
+      <slot />
+    </main>
+  </body>
+</html>

@@ -1,0 +1,37 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { listPosts } from '../../lib/github';
+
+const posts = await listPosts().catch(() => []);
+---
+
+<AdminLayout title="Dashboard">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+    <h1>Posts</h1>
+    <a href="/admin/new-post" style="background: #2563eb; color: white; padding: 0.5rem 1rem; border-radius: 6px; text-decoration: none; font-weight: 500;">
+      + New Post
+    </a>
+  </div>
+
+  {posts.length === 0 && (
+    <p style="color: #94a3b8;">No posts yet. Create your first post.</p>
+  )}
+
+  <ul style="list-style: none; display: flex; flex-direction: column; gap: 0.75rem;">
+    {posts.map((post) => (
+      <li style="background: white; padding: 1rem 1.25rem; border-radius: 8px; border: 1px solid #e5e5e5; display: flex; justify-content: space-between; align-items: center;">
+        <div>
+          <a href={`/posts/${post.slug}`} style="font-weight: 600; color: #1e293b; text-decoration: none;">
+            {post.title}
+          </a>
+          <p style="font-size: 0.875rem; color: #94a3b8; margin-top: 0.2rem;">
+            {post.slug} · {new Date(post.publishedAt).toLocaleDateString()}
+          </p>
+        </div>
+        <a href={`/admin/new-post?edit=${post.slug}`} style="color: #2563eb; font-size: 0.875rem; text-decoration: none;">
+          Edit
+        </a>
+      </li>
+    ))}
+  </ul>
+</AdminLayout>

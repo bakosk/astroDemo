@@ -1,0 +1,32 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { listPosts } from '../../lib/github';
+
+const posts = await listPosts().catch(() => []);
+---
+
+<BaseLayout title="Posts">
+  <h1>Posts</h1>
+  {posts.length === 0 && (
+    <p style="margin-top: 1rem; color: #94a3b8;">No posts yet.</p>
+  )}
+  <ul style="margin-top: 1.5rem; list-style: none; display: flex; flex-direction: column; gap: 1.5rem;">
+    {posts.map((post) => (
+      <li style="border-bottom: 1px solid #e5e5e5; padding-bottom: 1.5rem;">
+        {post.heroImage && (
+          <img
+            src={`https://raw.githubusercontent.com/${import.meta.env.GITHUB_OWNER}/${import.meta.env.GITHUB_REPO}/${import.meta.env.GITHUB_BRANCH ?? 'main'}/${post.heroImage}`}
+            alt={post.title}
+            style="width: 100%; max-height: 200px; object-fit: cover; border-radius: 6px; margin-bottom: 0.75rem;"
+          />
+        )}
+        <a href={`/posts/${post.slug}`} style="font-size: 1.25rem; font-weight: 600; color: #2563eb; text-decoration: none;">
+          {post.title}
+        </a>
+        <p style="margin-top: 0.25rem; font-size: 0.875rem; color: #94a3b8;">
+          {new Date(post.publishedAt).toLocaleDateString()}
+        </p>
+      </li>
+    ))}
+  </ul>
+</BaseLayout>

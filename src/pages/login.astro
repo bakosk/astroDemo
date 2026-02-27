@@ -1,0 +1,12 @@
+---
+import { getAuthorizationUrl, generateRandomString } from '../lib/auth';
+
+const state = generateRandomString();
+const nonce = generateRandomString();
+
+await Astro.session?.set('authState', state);
+await Astro.session?.set('authNonce', nonce);
+
+const authUrl = await getAuthorizationUrl(state, nonce);
+return Astro.redirect(authUrl);
+---

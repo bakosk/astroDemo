@@ -1,0 +1,26 @@
+---
+import { handleCallback } from '../lib/auth';
+
+const expectedState = await Astro.session?.get('authState');
+const expectedNonce = await Astro.session?.get('authNonce');
+
+if (!expectedState || !expectedNonce) {
+  return Astro.redirect('/login');
+}
+
+let user: { sub: string; email: string; name: string };
+try {
+  user = await handleCallback(Astro.url, expectedState, expectedNonce);
+} catch (err) {
+  console.error('Auth callback error:', err);
+  return Astro.redirect('/login');
+}
+
+// Clear PKCE/state values before regenerating to prevent session fixation
+await Astro.session?.set('authState', undefined as unknown as string);
+await Astro.session?.set('authNonce', undefined as unknown as string);
+await Astro.session?.regenerate();
+await Astro.session?.set('user', user);
+
+return Astro.redirect('/admin');
+---

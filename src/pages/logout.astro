@@ -1,0 +1,7 @@
+---
+import { getLogoutUrl } from '../lib/auth';
+
+await Astro.session?.destroy();
+const logoutUrl = await getLogoutUrl();
+return Astro.redirect(logoutUrl);
+---
